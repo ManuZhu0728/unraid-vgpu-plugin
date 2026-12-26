@@ -43,7 +43,7 @@ def definition(version, filename, md5, *, inline=None, public_base=None, update_
     return f'''<?xml version="1.0" standalone="yes"?>
 <PLUGIN {attributes}>
 <CHANGES>
-允许确认清理仅被历史回退记录引用的旧驱动缓存，其他保护保持不变。
+安装或更新成功后自动清理旧版插件安装包，保留当前版本、配置和驱动缓存。
 </CHANGES>
 <FILE Name="/boot/config/plugins/{PLUGIN}/{filename}" Run="upgradepkg --install-new --reinstall"{encoding}>
 {payload}
@@ -93,7 +93,7 @@ def build(version, output, public_base=None, update_url=None):
         "include/Store.php", "include/StartupInventory.php", "include/TargetUsage.php", "include/Runtime.php", "include/Download.php", "include/DownloadTask.php", "include/UpgradeWatch.php",
         "include/PackageIdentity.php", "include/PackageHistory.php", "include/PackageCache.php", "include/NativeBoot.php", "include/PkgtoolsMigration.php", "include/InstallContract.php",
         "include/InstallTimeout.php", "include/InstallConfiguration.php", "include/Source.php", "include/Upload.php", "include/Upgrade.php",
-        "include/Installer.php", "include/upgrade-watch.php", "include/upgrade-check.php",
+        "include/Installer.php", "include/upgrade-watch.php", "include/upgrade-check.php", "include/cleanup-plugin-packages.php",
     ]
     for name in required:
         if not (source / name).is_file():
@@ -146,7 +146,7 @@ def build(version, output, public_base=None, update_url=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--version", default="2026.11.28.2")
+    parser.add_argument("--version", default="2026.12.26.1")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--public-base", type=https_url)
     parser.add_argument("--update-url", type=https_url)

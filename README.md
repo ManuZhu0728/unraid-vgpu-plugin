@@ -23,6 +23,10 @@ https://raw.githubusercontent.com/ManuZhu0728/unraid-vgpu-plugin/main/unraid-vgp
 
 ## 缓存管理
 
+插件安装或更新成功后，会自动清理插件目录顶层的旧版 `unraid-vgpu-manager-*-noarch-1.txz`。
+首次更新也会清理以前积累的旧包。当前版本、预先下载的更高版本、配置文件和驱动包都会保留。
+需要离线回退时，请在更新前将旧版插件的 PLG 和 TXZ 备份到其他目录。
+
 “已下载驱动”按内核列出版本、构建号、大小和引用。可删除未被引用的 TXZ 与 MD5。
 启动、升级或回退需要的包会显示保护原因。需要恢复已删除的包时，重新下载或上传。
 

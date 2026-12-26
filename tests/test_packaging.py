@@ -2,9 +2,11 @@
 import base64
 import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -41,6 +43,7 @@ class PackagingTests(unittest.TestCase):
                     self.assertIn('usr/local/emhttp/plugins/unraid-vgpu-manager/' + component, names)
                 prefix = 'usr/local/emhttp/plugins/unraid-vgpu-manager/'
                 self.assertIn(prefix + 'include/PackageIdentity.php', names)
+                self.assertIn(prefix + 'include/cleanup-plugin-packages.php', names)
                 self.assertIn(prefix + 'include/InstallConfiguration.php', names)
                 for component in ['StartupInventory.php', 'TargetUsage.php', 'PackageHistory.php', 'PackageCache.php', 'PkgtoolsMigration.php', 'InstallContract.php', 'InstallTimeout.php']:
                     self.assertIn(prefix + 'include/' + component, names)
@@ -117,6 +120,98 @@ class PackagingTests(unittest.TestCase):
                 with patch.object(BUILD, 'ROOT', fixture), self.assertRaisesRegex(ValueError, 'Missing component: ' + re.escape(missing)):
                     BUILD.build('2026.11.02.1', fixture / 'output')
                 self.assertFalse((fixture / 'output').exists())
+
+
+class PluginCleanupTests(unittest.TestCase):
+    """Only run the cleanup helper, with the package database and flash under a temporary root."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='vgpu-cleanup-')
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.directory = self.root / 'boot/config/plugins' / BUILD.PLUGIN
+        self.directory.mkdir(parents=True)
+        self.name = lambda version: f'{BUILD.PLUGIN}-{version}-noarch-1.txz'
+        self.current = self.directory / self.name('2026.12.26.10')
+        self.current.write_bytes(b'current TXZ')
+        self.older = self.directory / self.name('2026.12.26.9')
+        self.older.write_bytes(b'old TXZ')
+        self.record = self.root / 'var/lib/pkgtools/packages' / self.current.stem
+        self.record.parent.mkdir(parents=True)
+        self.record.write_text('PACKAGE NAME: ' + self.current.stem)
+        self.definition = self.directory.with_suffix('.plg')
+        self.link = self.root / 'var/log/plugins' / self.definition.name
+        self.link.parent.mkdir(parents=True)
+        self.link.symlink_to(self.definition)
+        self.write_definition()
+
+    def write_definition(self, offline=False):
+        payload = self.current.read_bytes()
+        self.definition.write_text(BUILD.definition('2026.12.26.10', self.current.name,
+            hashlib.md5(payload).hexdigest(), inline=payload if offline else None,
+            public_base='https://example.org/release', update_url=None if offline else 'https://example.org/update.plg'))
+
+    def cleanup(self):
+        php = os.environ.get('PHP_BIN') or shutil.which('php') or str(ROOT / '.tools/php/root/usr/bin/php8.4')
+        code = r'''
+require $argv[1].'/Paths.php';
+require $argv[1].'/cleanup-plugin-packages.php';
+try { echo \Vgpu\PluginPackageCleanup::run(new \Vgpu\Paths($argv[2])); }
+catch (RuntimeException $e) { echo 'skipped'; }
+'''
+        return subprocess.run([php, '-n', '-r', code, str(ROOT / 'source' / BUILD.PREFIX / 'include'),
+                               str(self.root)], capture_output=True, text=True, check=True, timeout=10).stdout
+
+    def test_only_strictly_older_top_level_plugin_packages_are_removed(self):
+        old = self.directory / self.name('2026.11.02.3')
+        old.touch()
+        for name in ['settings.json', 'upgrade-state.json', 'credentials.json', 'nvidia-595.58.03-6.18.58-Unraid-1.txz',
+                     self.name('2026.12.26.11'), self.name('2027.01.01.1'), self.name('2026.02.30.1'),
+                     self.name('bad'), self.older.name + '.bak', self.older.name + '.md5',
+                     'driver-cache/6.18.58/' + old.name, 'packages/6.18.58/' + old.name]:
+            path = self.directory / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'preserve')
+        (self.directory / self.name('2026.11.28.1')).mkdir()
+        (self.directory / self.name('2026.11.28.2')).symlink_to(self.current)
+        expected = set(self.directory.rglob('*')) - {old, self.older}
+        self.assertEqual(self.cleanup(), '2')
+        self.assertEqual(self.cleanup(), '0')
+        self.assertEqual(set(self.directory.rglob('*')), expected)
+        self.assertEqual(self.current.read_bytes(), b'current TXZ')
+
+    def test_offline_definition_also_cleans_existing_packages(self):
+        self.write_definition(offline=True)
+        self.assertEqual(self.cleanup(), '1')
+        self.assertFalse(self.older.exists())
+
+    def test_incomplete_or_inconsistent_installation_preserves_old_package(self):
+        for path in [self.link, self.definition, self.record, self.current]:
+            with self.subTest(missing=path):
+                saved = path.rename(self.root / 'saved')
+                self.assertEqual(self.cleanup(), 'skipped')
+                self.assertTrue(self.older.exists())
+                saved.rename(path)
+        duplicate = self.record.with_name(self.older.stem)
+        duplicate.touch()
+        self.assertEqual(self.cleanup(), 'skipped')
+        duplicate.unlink()
+        self.definition.write_text(self.definition.read_text().replace(self.current.name, self.older.name))
+        self.assertEqual(self.cleanup(), 'skipped')
+        self.write_definition()
+        self.current.write_bytes(b'damaged')
+        self.assertEqual(self.cleanup(), 'skipped')
+        self.assertTrue(self.older.exists())
+
+    def test_no_cleanup_through_symlinks(self):
+        for path in [self.current, self.directory]:
+            with self.subTest(symlink=path):
+                moved = path.rename(self.root / 'moved')
+                path.symlink_to(moved)
+                self.assertEqual(self.cleanup(), 'skipped')
+                self.assertTrue(self.older.exists())
+                path.unlink()
+                moved.rename(path)
 
 
 if __name__ == '__main__':

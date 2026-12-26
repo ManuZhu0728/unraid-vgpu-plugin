@@ -1,11 +1,11 @@
 <?xml version="1.0" standalone="yes"?>
-<PLUGIN name="unraid-vgpu-manager" author="lbcz" version="2026.11.28.3" launch="Settings/unraid-vgpu-manager" icon="nvidia-driver.png" min="7.0.0" pluginURL="https://raw.githubusercontent.com/ManuZhu0728/unraid-vgpu-plugin/main/unraid-vgpu-manager.plg">
+<PLUGIN name="unraid-vgpu-manager" author="lbcz" version="2026.12.26.1" launch="Settings/unraid-vgpu-manager" icon="nvidia-driver.png" min="7.0.0" pluginURL="https://raw.githubusercontent.com/ManuZhu0728/unraid-vgpu-plugin/main/unraid-vgpu-manager.plg">
 <CHANGES>
-允许确认清理仅被历史回退记录引用的旧驱动缓存，其他保护保持不变。
+安装或更新成功后自动清理旧版插件安装包，保留当前版本、配置和驱动缓存。
 </CHANGES>
-<FILE Name="/boot/config/plugins/unraid-vgpu-manager/unraid-vgpu-manager-2026.11.28.3-noarch-1.txz" Run="upgradepkg --install-new --reinstall">
-<URL>https://github.com/ManuZhu0728/unraid-vgpu-plugin/releases/download/v2026.11.28.3/unraid-vgpu-manager-2026.11.28.3-noarch-1.txz</URL>
-<MD5>8e78c125ab7da367ba9b3acd2da8e0a5</MD5>
+<FILE Name="/boot/config/plugins/unraid-vgpu-manager/unraid-vgpu-manager-2026.12.26.1-noarch-1.txz" Run="upgradepkg --install-new --reinstall">
+<URL>https://github.com/ManuZhu0728/unraid-vgpu-plugin/releases/download/v2026.12.26.1/unraid-vgpu-manager-2026.12.26.1-noarch-1.txz</URL>
+<MD5>d690f64a8ef875ca59c808f15f45f451</MD5>
 </FILE>
 <FILE Run="/bin/bash"><INLINE><![CDATA[
 # Installation must succeed without a repository, token or NVIDIA package.

@@ -3,7 +3,16 @@
 # Arguments: plugin method plugin-name error (empty on success).
 [ "${1:-}" = plugin ] && [ -z "${4:-}" ] || exit 0
 case "${2:-}" in install|update) ;; *) exit 0 ;; esac
-case "${3##*/}" in unRAIDServer.plg|unRAIDServer-*.plg) ;; *) exit 0 ;; esac
+case "${3##*/}" in
+  unraid-vgpu-manager.plg)
+    if ! /usr/bin/php /usr/local/emhttp/plugins/unraid-vgpu-manager/include/cleanup-plugin-packages.php; then
+      echo 'unraid-vgpu-manager: old plugin package cleanup skipped or incomplete.' >&2
+    fi
+    exit 0
+    ;;
+  unRAIDServer.plg|unRAIDServer-*.plg) ;;
+  *) exit 0 ;;
+esac
 HELPER=/usr/local/emhttp/plugins/unraid-vgpu-manager/scripts/upgrade-helper
 if [ ! -x "$HELPER" ]; then
   echo 'unraid-vgpu-manager: GPU driver preparation entry is missing; check the plugin before rebooting.' >&2
